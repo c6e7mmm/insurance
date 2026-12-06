@@ -1,9 +1,18 @@
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.product.models import Product
+
+
+def _escape_like(value: str) -> str:
+    """转义 LIKE 通配符，避免用户输入中的 % / _ 被当成通配符。"""
+    return (
+        value.replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_")
+    )
 
 
 class ProductRepository:
@@ -49,6 +58,28 @@ class ProductRepository:
                 Product.min_premium.asc().nullslast(),
                 Product.id.asc(),
             )
+            .limit(limit)
+        )
+        return products.all()
+
+    async def search_by_keyword(
+            self,
+            keyword: str,
+            limit: int = 50,
+    ) -> list[Product]:
+        """按产品名称、条款名称、保险公司做模糊匹配。"""
+        pattern = f"%{_escape_like(keyword)}%"
+        products = await self.session.scalars(
+            select(Product)
+            .where(
+                Product.status == "active",
+                or_(
+                    Product.name.ilike(pattern, escape="\\"),
+                    Product.clause_name.ilike(pattern, escape="\\"),
+                    Product.insurer.ilike(pattern, escape="\\"),
+                ),
+            )
+            .order_by(Product.id.asc())
             .limit(limit)
         )
         return products.all()
