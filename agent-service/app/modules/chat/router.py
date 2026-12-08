@@ -25,5 +25,5 @@ async def chat(
     user_id: Annotated[int, Header(alias="x-user-id")],
     service: ChatService=Depends(get_chat_service)
 ):
-    async for event in service.chat_stream(user_id, request):
+    async for event in service.stream_chat(user_id, request):
         yield event
